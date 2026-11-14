@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>知识图谱驱动的食品溯源凭据智能感知、可信审核与区块链存证系统</title>
+    <link href="https://cdn.bootcdn.net/ajax/libs/twitter-bootstrap/5.1.3/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        /* 知识图谱审计报告：完整展开，不在报告内部设置滚动条 */
+        .kg-report-container {
+            max-height: none;
+            height: auto;
+            overflow: visible;
+        }
+        .kg-report-container table {
+            width: 100%;
+            table-layout: fixed;
+        }
+        .kg-report-container th,
+        .kg-report-container td {
+            overflow-wrap: anywhere;
+            white-space: normal;
+        }
+        .header-bar { background: #2c3e50; color: white; padding: 12px 0; margin-bottom: 20px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+
+        .image-box {
+            border: 4px solid #fff;
+            border-radius: 10px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            background: #eaeded;
+            height: 240px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .image-box img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            padding: 5px;
+        }
+
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.06); margin-bottom: 15px; }
+        .status-badge { font-size: 0.95rem; padding: 5px 12px; }
+
+        .preview-block-text {
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Consolas', Courier, monospace;
+            font-size: 0.82rem;
+            background: #2c3e50;
+            color: #2ecc71;
+            border-radius: 8px;
+            padding: 12px;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        .preview-block-json {
+            height: 200px;
+            overflow-y: auto;
+            font-family: 'Consolas', Courier, monospace;
+            font-size: 0.82rem;
+            background: #1e1e1e;
+            color: #f8f8f2;
+            border-radius: 8px;
+            padding: 12px;
+            white-space: pre-wrap;
+        }
+
+        .loading-pulse {
+            animation: pulse-bg 1.5s infinite ease-in-out;
+            color: #f1c40f !important;
+        }
+        @keyframes pulse-bg {
+            0% { opacity: 0.6; }
+            50% { opacity: 1; background-color: #2c3e50; }
+            100% { opacity: 0.6; }
+        }
+
+        .collected-item { margin-right: 5px; margin-bottom: 5px; display: inline-block; }
+
+        /* 6 大核心时延徽章样式定义 */
+        .cost-badge { font-family: monospace; font-size: 0.85rem; padding: 4px 8px; border-radius: 4px; display: inline-block; }
+        .badge-pi { background-color: #e8f8f5; color: #117a65; border: 1px solid #a3e4d7; }
+        .badge-net { background-color: #fef9e7; color: #b7950b; border: 1px solid #f9e79f; }
+        .badge-algo { background-color: #f4f6f7; color: #2c3e50; border: 1px solid #d5dbdb; }
+        .badge-kg { background-color: #eaf2f8; color: #2471a3; border: 1px solid #a9cce3; font-weight: 500; }
+        .badge-pc-io { background-color: #f5eef8; color: #7d3c98; border: 1px solid #e8daef; }
+        .badge-total-macro { background-color: #d35400; color: #ffffff; font-weight: bold; box-shadow: 0 2px 4px rgba(0,0,0,0.15); }
+
+        /* 核心追溯单据链批次检索面板 */
+        .batch-gallery-container {
+            max-height: 440px;
+            overflow-y: auto;
+            border: 1px solid #dee2e6;
+            background-color: #fafbfc;
+            border-radius: 8px;
+        }
+        .batch-asset-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+            transition: transform 0.2s;
+        }
+        .batch-asset-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.08);
+        }
+        .batch-thumb-wrapper {
+            height: 120px;
+            background: #f1f5f9;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: zoom-in;
+        }
+        .batch-thumb-wrapper img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+        /* 智能建议芯片样式 */
+        .suggestion-chip {
+            font-size: 0.72rem;
+            cursor: pointer;
+            transition: all 0.15s;
+            border: 1px solid #dee2e6;
+        }
+        .suggestion-chip:hover {
+            background-color: #e2e8f0 !important;
+            border-color: #cbd5e1;
+        }
+
+        /* 全屏高亮风控安全弹窗 CSS 样式 */
+        .risk-modal-mask {
+            display: none;
+            position: fixed;
+            z-index: 9999;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+        }
+        .risk-modal-content {
+            background-color: #fff;
+            margin: 15% auto;
+            padding: 0;
+            border-radius: 12px;
+            width: 460px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+            animation: modalFadeIn 0.3s ease-out;
+            overflow: hidden;
+            border: 1px solid #ff4d4f;
+        }
+        .risk-modal-header {
+            background-color: #fff1f0;
+            border-bottom: 1px solid #ffa39e;
+            padding: 16px 20px;
+            color: #cf1322;
+        }
+        .risk-modal-body {
+            padding: 24px 20px;
+            font-size: 15px;
+            color: #2c3e50;
+            line-height: 1.6;
+        }
+        .risk-modal-footer {
+            padding: 12px 20px;
+            background-color: #f8fafc;
+            text-align: right;
+            border-top: 1px solid #e2e8f0;
+        }
+        .risk-modal-btn {
+            background-color: #ff4d4f;
+            color: white;
+            border: none;
+            padding: 8px 18px;
+            font-size: 14px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .risk-modal-btn:hover {
+            background-color: #ff7875;
+        }
+        @keyframes modalFadeIn {
+            from { transform: translateY(-20px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="header-bar text-center">
+    <h3 class="mb-1">📄 知识图谱驱动的食品溯源凭据智能感知、可信审核与区块链存证系统</h3>
+    <p class="mb-0 text-muted small" style="color: #bdc3c7 !important;">PC端计算与边缘协同控制台</p>
+</div>
+
+<div class="container-fluid px-4">
+    <div class="row">
+        <div class="col-xl-5 col-lg-12">
+            <div class="card mb-3">
+                <div class="card-header bg-dark text-white fw-bold py-2">📸 采集终端：树莓派端 (边缘物理感知)</div>
+                <div class="card-body py-2">
+                    <div class="row">
+                        <div class="col-sm-6">
+                            <div class="image-box">
+                                <img id="latest-img" src="{{ img_url if img_url else '' }}" style="{{ 'display:block;' if img_url else 'display:none;' }}">
+                                <div id="no-img-placeholder" class="text-muted text-center" style="{{ 'display:none;' if img_url else 'display:block;' }}">
+                                    <h6 class="pt-4">⏳ 等待树莓派端图片...</h6>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-2 bg-light rounded h-100 small">
+                                <p class="mb-1"><strong>激活批次:</strong> <span id="batch_id" class="text-danger fw-bold">--</span></p>
+                                <p class="mb-1"><strong>更新时间:</strong> <span id="last_update" class="text-secondary">--</span></p>
+                                <p class="mb-1"><strong>流水线总计:</strong> <span id="img-count" class="badge bg-secondary">0</span> 张</p>
+                                <hr class="my-1">
+                                <p class="mb-1 fw-bold">本批次已齐备类别:</p>
+                                <div id="collected-list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card mb-3">
+                <div class="card-header bg-secondary text-white fw-bold py-2 d-flex justify-content-between align-items-center">
+                    <span>🔍 核心追溯单据查询面板</span>
+                    <button class="btn btn-xs btn-warning py-0 px-2 fw-bold" style="font-size: 0.75rem;" onclick="traceCurrentActiveBatch()">当前活跃批次</button>
+                </div>
+                <div class="card-body py-2">
+                    <div class="row g-2 mb-1">
+                        <div class="col-sm-4">
+                            <div class="input-group input-group-sm">
+                                <span class="input-group-text bg-light text-dark small" style="font-size:0.72rem; padding: 4px 6px;">📅 选日</span>
+                                <input type="date" id="query-date-picker" class="form-control form-control-sm px-1" onchange="processDateSelection()">
+                            </div>
+                        </div>
+                        <div class="col-sm-8">
+                            <div class="input-group input-group-sm">
+                                <input type="text" id="query-batch-input" class="form-control" placeholder="输入批次号、时间戳或日期">
+                                <button class="btn btn-primary fw-bold" type="button" onclick="executeBatchQuery()">调阅</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="suggestion-wrapper" class="mb-2 p-1 bg-light rounded d-none" style="border: 1px dashed #cbd5e1;">
+                        <div class="text-muted mb-1" style="font-size: 0.68rem; font-weight: bold;">💡 检测到日期字串，请点击下方系统标准拓扑直接一键秒查：</div>
+                        <div class="d-flex flex-wrap gap-1" id="suggestion-chips-container"></div>
+                    </div>
+
+                    <div id="batch-gallery-zone" class="batch-gallery-container p-2 d-none">
+                        <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+                            <span class="text-muted small fw-bold">数据源自: <span id="ledger-source-tag" class="text-primary">--</span></span>
+                            <span class="badge bg-dark text-white" id="ledger-count-tag">0 项关联</span>
+                        </div>
+                        <div class="row row-cols-2 g-2" id="gallery-grid-matrix"></div>
+                    </div>
+                    <div id="gallery-placeholder" class="text-center py-4 text-muted border rounded" style="background: #fafbfc; font-size: 0.85rem;">
+                        💡 <b>无线端特定多模态查询支持</b>：<br>
+                        1. 可以直接点击左侧日历选定日期。<br>
+                        2. 在输入框输入 <code>20260602</code> 等纯数字，系统会自动拉起树莓派批次建议芯片，点击即可闭环追溯。
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xl-7 col-lg-12">
+            <div class="card h-100">
+                <div class="card-header bg-success text-white fw-bold py-2">🧠 统一全要素算力计算综合看板 (数据共享区)</div>
+                <div class="card-body d-flex flex-column" style="min-height: 520px;">
+
+                    <div class="d-flex flex-wrap gap-2 align-items-center mb-2 p-2 bg-light rounded">
+                        <div class="me-2">
+                            <span class="text-muted small fw-bold">当前数据源:</span>
+                            <span id="shared-source" class="badge bg-secondary">等待流式接入</span>
+                        </div>
+                        <div class="me-2">
+                            <span class="text-muted small fw-bold">分析类别:</span>
+                            <span id="shared-doc-type" class="badge bg-warning text-dark status-badge">等待数据流</span>
+                        </div>
+                        <div class="me-2">
+                            <span class="text-muted small fw-bold">物理印章风控:</span>
+                            <span id="shared-stamp-audit" class="badge bg-secondary">未检测</span>
+                        </div>
+                    </div>
+
+                    <div class="p-2 border rounded bg-white shadow-sm mb-3">
+                        <div class="fw-bold text-dark mb-2 small d-flex justify-content-between align-items-center">
+                            <span>⏱️ 全链路核心算力与时延追踪:</span>
+                            <span class="badge bg-success text-white" id="time-cost-mode">模式: 🛰️ 无线物联网链路</span>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2">
+                            <span class="cost-badge badge-pi">📸 树莓派拍照: <span id="time-pi">--</span></span>
+                            <span class="cost-badge badge-net">📡 无线网传输: <span id="time-net">--</span></span>
+                            <span class="cost-badge badge-algo">🧠 AI 模型推理: <span id="time-inference">--</span></span>
+
+                            <span class="cost-badge badge-kg" id="badge-kg-cost">
+                                🌐 知识图谱 CL 限值比对: <span id="time-kg">--</span>
+                            </span>
+
+                            <span class="cost-badge badge-pc-io">🗂️ 分类归档系统: <span id="time-archive">--</span></span>
+                            <span class="cost-badge badge-total-macro">⏱️ 宏观全链路总延迟: <span id="time-total">--</span></span>
+                        </div>
+                    </div>
+
+                    <div class="row mb-3">
+                        <div class="col-md-5 mb-2 d-flex flex-column">
+                            <h6 class="small fw-bold text-secondary mb-1">🔤 共享：原始 OCR 识别内容</h6>
+                            <div id="shared-ocr-preview" class="preview-block-text border flex-grow-1">等待计算引擎输入原始文本数据线...</div>
+                        </div>
+                        <div class="col-md-7 mb-2 d-flex flex-column">
+                            <h6 class="small fw-bold text-secondary mb-1">📊 共享：核心结构化资产提取报告 (JSON)</h6>
+                            <div id="shared-json-preview" class="preview-block-json border flex-grow-1">等待输出结构化json...</div>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-column mt-1">
+                        <h6 class="small fw-bold text-dark mb-1">
+                            <span style="font-size:1.1rem;">⚖️</span> <b>知识图谱合规审计报告</b>
+                            <span class="text-muted small fw-normal">(基于云端 Neo4j 拓扑实时校核)</span>
+                        </h6>
+                        <div class="border rounded bg-white p-2 shadow-sm kg-report-container">
+                            <table class="table table-sm table-striped table-hover table-bordered mb-0 small align-middle">
+                                <thead class="table-dark text-center">
+                                    <tr>
+                                        <th style="width: 25%;">检测指标 (图谱映射对齐)</th>
+                                        <th style="width: 20%;">凭证检测实测值</th>
+                                        <th style="width: 35%;">图谱标准限量准入拓扑</th>
+                                        <th style="width: 20%;">自动化审计结论</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="shared-kg-report-tbody">
+                                    <tr>
+                                        <td colspan="4" class="text-muted text-center py-3">⏳ 等待多模态数据流触发远程图谱审计通路...</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="riskModal" class="risk-modal-mask">
+    <div class="risk-modal-content">
+        <div class="risk-modal-header">
+            <h5 class="fw-bold mb-0">⚠️ 边缘端智能化风控熔断拦截</h5>
+        </div>
+        <div class="risk-modal-body">
+            <div id="riskModalMessage">当前凭证未检测到物理有效公章，已被系统拦截！</div>
+        </div>
+        <div class="risk-modal-footer">
+            <button onclick="closeRiskModal()" class="risk-modal-btn">已知晓并转入人工复核</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let lastImgUrl = "{{ img_url if img_url else '' }}";
+    let activeBatchId = "无活跃批次";
+    let lastAlertedFile = ""; // 全局锁：记录已被弹窗风控拦截的文件名，防止重复弹窗
+
+    // 🌟 升级版：多要素算力时延常态化高精度渲染引擎
+    function renderTimeCosts(costs, docType) {
+        if (!costs) return;
+        document.getElementById('time-pi').innerText = costs.raspberry_photo_time || '--';
+        document.getElementById('time-net').innerText = costs.wireless_network_time || '--';
+        document.getElementById('time-inference').innerText = costs.model_inference_time || '--';
+        document.getElementById('time-archive').innerText = costs.archive_system_time || '--';
+        document.getElementById('time-total').innerText = costs.total_pipeline_latency || '--';
+
+        // 💡 核心修正：直接拉取后端完全解耦独立的知识图谱专属耗时字段
+        if (costs.knowledge_graph_time) {
+            document.getElementById('time-kg').innerText = costs.knowledge_graph_time;
+        } else {
+            document.getElementById('time-kg').innerText = '--';
+        }
+    }
+
+    // 实体印章风控徽章
+    function renderStampAudit(audit) {
+        const stampBadge = document.getElementById('shared-stamp-audit');
+        if (audit && audit.has_stamp) {
+            stampBadge.className = 'badge bg-success text-white';
+            stampBadge.innerText = `已加盖实体章 (${audit.stamp_count}个)`;
+        } else {
+            stampBadge.className = 'badge bg-danger text-white';
+            stampBadge.innerText = `❌ 未盖章 / 风控拦截`;
+        }
+    }
+
+    // 控制弹窗显隐的底层驱动函数
+    function showRiskModal(message) {
+        document.getElementById('riskModalMessage').innerHTML = `
+            <span class="text-danger fw-bold">核心控制台拦截警报：</span><br>
+            <div class="alert alert-danger mt-2 py-2 small" style="border-radius: 6px;">${message}</div>
+            <span class="text-muted" style="font-size:0.8rem;">该异常件已触发自动化流水线风控熔断，系统已安全拒绝其结构化资产落盘落库，当前前端控制面板画面仅作审阅及可视化留存。</span>
+        `;
+        document.getElementById('riskModal').style.display = 'block';
+    }
+
+    function closeRiskModal() {
+        document.getElementById('riskModal').style.display = 'none';
+    }
+
+    // 状态流集中轮询单元
+    function fetchSharedStatus() {
+        fetch('/status')
+            .then(response => {
+                if (!response.ok) throw new Error('网络异常');
+                return response.json();
+            })
+            .then(data => {
+                document.getElementById('last_update').innerText = data.last_update || "--";
+                document.getElementById('img-count').innerText = data.total_count || 0;
+
+                activeBatchId = data.batch_id || "无活跃批次";
+                document.getElementById('batch_id').innerText = activeBatchId;
+
+                document.getElementById('shared-source').innerText = data.data_source || "--";
+                document.getElementById('shared-doc-type').innerText = data.latest_type || "等待解析";
+
+                // 风控熔断与隔离处理
+                if (data.status === "invalid") {
+                    if (data.latest_filename && data.latest_filename !== lastAlertedFile) {
+                        lastAlertedFile = data.latest_filename;
+                        showRiskModal(data.latest_text || "当前单据触发智能化风控熔断！");
+                    }
+                    if (data.latest_json) {
+                        if (data.latest_json.stamp_audit) renderStampAudit(data.latest_json.stamp_audit);
+                        if (data.latest_json.time_costs) renderTimeCosts(data.latest_json.time_costs, data.latest_type);
+                    }
+                } else {
+                    if (data.latest_text) {
+                        document.getElementById('shared-ocr-preview').innerText = data.latest_text;
+                    }
+
+                    if (data.latest_json) {
+                        const cleanBizData = data.latest_json.business_data !== undefined ? data.latest_json.business_data : data.latest_json;
+                        document.getElementById('shared-json-preview').innerText = JSON.stringify(cleanBizData, null, 2);
+
+                        if (data.latest_json.stamp_audit) renderStampAudit(data.latest_json.stamp_audit);
+                        if (data.latest_json.time_costs) renderTimeCosts(data.latest_json.time_costs, data.latest_type);
+                    }
+                }
+
+                // ==========================================================
+                // 🌟 核心升级：独立卡片区域渲染来自后端的独立 `report` 数据
+                // ==========================================================
+                const reportTbody = document.getElementById('shared-kg-report-tbody');
+                if (data.report && data.report.length > 0) {
+                    reportTbody.innerHTML = '';
+                    data.report.forEach(item => {
+                        const tr = document.createElement('tr');
+
+                        // 动态根据审计文本计算 UI 样式高亮
+                        let badgeStyle = '';
+                        if (item.conclusion.includes('合格') || item.conclusion.includes('🟢')) {
+                            badgeStyle = 'background-color: #e8f8f5; color: #2ecc71; border: 1px solid #2ecc71;';
+                        } else if (item.conclusion.includes('不合格') || item.conclusion.includes('超标') || item.conclusion.includes('🔴')) {
+                            badgeStyle = 'background-color: #fff1f0; color: #e74c3c; border: 1px solid #e74c3c;';
+                        } else {
+                            badgeStyle = 'background-color: #fef9e7; color: #f39c12; border: 1px solid #f39c12;';
+                        }
+
+                        const conclusionHtml = `<span class="badge fw-bold px-2 py-1" style="${badgeStyle}">${item.conclusion}</span>`;
+
+                        tr.innerHTML = `
+                            <td class="fw-bold text-dark">${item.item_name || '--'}</td>
+                            <td><code class="text-primary fw-bold" style="font-size:0.85rem;">${item.value || '--'}</code></td>
+                            <td class="text-secondary small text-start">${item.kg_standard || '--'}</td>
+                            <td class="text-center">${conclusionHtml}</td>
+                        `;
+                        reportTbody.appendChild(tr);
+                    });
+                } else {
+                    // 空状态自适应占位提示
+                    if (data.latest_type === "食品检验检测报告单") {
+                        reportTbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center py-3">⚠️ 正在连接知识图谱，未检测到有效指标映射...</td></tr>`;
+                    } else if (data.latest_type && data.latest_type !== "等待数据流" && data.latest_type !== "就绪/等待终端数据") {
+                        reportTbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center py-2">ℹ️ 当前凭证为【${data.latest_type}】。系统仅对【食品检验检测报告单】执行图谱合规审计。</td></tr>`;
+                    } else {
+                        reportTbody.innerHTML = `<tr><td colspan="4" class="text-muted text-center py-3">⏳ 等待多模态数据流触发远程图谱审计通路...</td></tr>`;
+                    }
+                }
+
+                // 图像全时渲染
+                const imgTag = document.getElementById('latest-img');
+                const placeholder = document.getElementById('no-img-placeholder');
+                if (data.img_url) {
+                    if (data.img_url !== lastImgUrl) {
+                        imgTag.src = data.img_url;
+                        lastImgUrl = data.img_url;
+                    }
+                    imgTag.style.display = 'block';
+                    placeholder.style.display = 'none';
+                } else {
+                    imgTag.style.display = 'none';
+                    placeholder.style.display = 'block';
+                }
+
+                const listDiv = document.getElementById('collected-list');
+                listDiv.innerHTML = '';
+                if (data.collected && data.collected.length > 0) {
+                    data.collected.forEach(item => {
+                        const span = document.createElement('span');
+                        span.className = 'badge bg-info text-dark collected-item';
+                        span.innerText = item;
+                        listDiv.appendChild(span);
+                    });
+                } else {
+                    listDiv.innerHTML = '<span class="text-muted small">尚未搜集到有效分类</span>';
+                }
+            })
+            .catch(err => console.error('轮询失败:', err));
+    }
+    setInterval(fetchSharedStatus, 2000);
+
+    // 日期弹性拓扑补全与模糊匹配引擎
+    document.getElementById('query-batch-input').addEventListener('input', function(e) {
+        const val = e.target.value.trim();
+        const dateMatch = val.match(/\d{8}/);
+        if (dateMatch) {
+            generateSuggestionChips(dateMatch[0]);
+        } else {
+            document.getElementById('suggestion-wrapper').classList.add('d-none');
+        }
+    });
+
+    function processDateSelection() {
+        const pickerVal = document.getElementById('query-date-picker').value;
+        if (!pickerVal) return;
+
+        const pureDateStr = pickerVal.replace(/-/g, "");
+        document.getElementById('query-batch-input').value = pureDateStr;
+        generateSuggestionChips(pureDateStr);
+    }
+
+    function generateSuggestionChips(pureDateStr) {
+        const wrapper = document.getElementById('suggestion-wrapper');
+        const container = document.getElementById('suggestion-chips-container');
+
+        container.innerHTML = '';
+        wrapper.classList.remove('d-none');
+
+        const opt = { label: "🛰️ 树莓派采集批次流", prefix: `BATCH_${pureDateStr}` };
+
+        const chip = document.createElement('span');
+        chip.className = "badge bg-white text-dark border p-2 m-1 rounded shadow-sm suggestion-chip d-inline-block";
+        chip.innerHTML = `<strong>${opt.label}</strong>: <span class="text-danger">${opt.prefix}_xxxxxx</span>`;
+
+        chip.onclick = function() {
+            document.getElementById('query-batch-input').value = opt.prefix;
+            executeBatchQuery();
+        };
+        container.appendChild(chip);
+    }
+
+    function traceCurrentActiveBatch() {
+        if (!activeBatchId || activeBatchId === "无活跃批次" || activeBatchId.includes("全数收齐")) {
+            alert("⚠️ 提示：当前内存中没有处于活跃捕获状态的批次号，请点击日期或输入历史单据批次。");
+            return;
+        }
+        document.getElementById('query-batch-input').value = activeBatchId;
+        executeBatchQuery();
+    }
+
+    function executeBatchQuery() {
+        let targetSearchKey = document.getElementById('query-batch-input').value.trim();
+        const galleryZone = document.getElementById('batch-gallery-zone');
+        const placeholderZone = document.getElementById('gallery-placeholder');
+        const gridMatrix = document.getElementById('gallery-grid-matrix');
+
+        if (!targetSearchKey) {
+            alert("请输入需要追溯验证的批次号、或点击日历选择日期！");
+            return;
+        }
+
+        if (/^\d{8}$/.test(targetSearchKey)) {
+            generateSuggestionChips(targetSearchKey);
+            alert(`💡 纯日期由于缺少具体[时分秒]，无法直接命中后端的精确路径！\n已为你生成下方的智能建议芯片，请点击对应芯片尝试查找。`);
+            return;
+        }
+
+        fetch(`/batch_query/${encodeURIComponent(targetSearchKey)}`)
+            .then(response => {
+                if (!response.ok) {
+                    throw new Error(`❌ 后端未检索到此关联资产链 (${response.status})。\n提示：后端需要包含具体时分秒的完整批次ID（如 ${targetSearchKey}_xxxxxx）。`);
+                }
+                return response.json();
+            })
+            .then(res => {
+                if (res.status === 'success' && res.data.length > 0) {
+                    placeholderZone.classList.add('d-none');
+                    galleryZone.classList.remove('d-none');
+                    document.getElementById('suggestion-wrapper').classList.add('d-none');
+
+                    document.getElementById('ledger-source-tag').innerText = res.source;
+                    document.getElementById('ledger-count-tag').innerText = `${res.data.length} 项关联单据`;
+
+                    gridMatrix.innerHTML = '';
+                    res.data.forEach(asset => {
+                        const col = document.createElement('div');
+                        col.className = 'col';
+                        col.innerHTML = `
+                            <div class="batch-asset-card p-1">
+                                <div class="batch-thumb-wrapper" onclick="window.open('${asset.img_url}', '_blank')">
+                                    <img src="${asset.img_url}" alt="${asset.filename}" title="点击在新标签页查看大图">
+                                </div>
+                                <div class="p-1 border-top" style="font-size: 0.72rem; background: #fff;">
+                                    <div class="text-truncate fw-bold text-dark">${asset.doc_type}</div>
+                                    <div class="text-muted text-truncate" style="font-size: 0.65rem;">${asset.filename}</div>
+                                </div>
+                            </div>
+                        `;
+                        gridMatrix.appendChild(col);
+                    });
+                } else {
+                    alert("⚠️ 系统回执：未检索到匹配的可用图像归档。");
+                }
+            })
+            .catch(err => {
+                alert(err.message);
+                galleryZone.classList.add('d-none');
+                placeholderZone.classList.remove('d-none');
+            });
+    }
+</script>
+
+</body>
+</html>

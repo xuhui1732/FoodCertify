@@ -1,0 +1,10 @@
+flask
+ultralytics
+opencv-python
+numpy
+pillow
+rapidocr
+openvino
+neo4j
+requests
+python-dotenv

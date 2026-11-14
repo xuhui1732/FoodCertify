@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*.log
+
+# Virtual environments
+venv/
+env/
+.venv/
+yolo_env/
+
+# Sensitive configuration
+.env
+.env.*
+!.env.example
+
+# Original training weights
+*.pt
+*.pth
+
+# Datasets and training results
+datasets/
+runs/
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
